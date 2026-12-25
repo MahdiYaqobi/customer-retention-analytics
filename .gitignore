@@ -38,3 +38,6 @@ data/processed/churn_predictions.csv
 # Experimental / tuning artifacts
 models/best_rf_model.pkl
 models/rf_grid_search_result.pkl
+
+# Third-party and derived datasets (keep local; do not publish)
+/data/**/*.csv

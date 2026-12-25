@@ -1,6 +1,28 @@
 Model: Logistic Regression
 Selected threshold: 0.30
-Test Recall: 0.751
-Test Precision: 0.525
-Test F1-score: 0.618
-Test ROC-AUC: 0.842
+Threshold selection: 5-fold out-of-fold predictions on training data; these predictions were used for threshold tuning and are not an independent performance estimate.
+Evaluation status: Exploratory held-out test split; previously inspected during model comparison and exploratory threshold analysis.
+
+Baseline Logistic Regression 5-fold CV:
+Mean Recall: 0.532
+Mean Precision: 0.675
+Mean F1-score: 0.595
+Mean ROC-AUC: 0.846
+
+Threshold-tuning OOF metrics at 0.30:
+Recall: 0.753
+Precision: 0.537
+F1-score: 0.627
+
+Exploratory test-split metrics at threshold 0.30:
+Accuracy: 0.754
+Recall: 0.751
+Precision: 0.525
+F1-score: 0.618
+ROC-AUC: 0.842
+
+Confusion matrix (test split):
+TN: 781
+FP: 254
+FN: 93
+TP: 281

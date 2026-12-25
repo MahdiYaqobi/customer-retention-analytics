@@ -17,7 +17,6 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
-import numpy as np
 
 
 # ============================================================
@@ -86,16 +85,50 @@ def clean_raw_data(df: pd.DataFrame) -> pd.DataFrame:
 
     if "total_charges" in df.columns:
 
-        # Raw IBM data contains blank strings.
-        df["total_charges"] = (
-            df["total_charges"]
-            .replace(" ", np.nan)
-            .astype(float)
+        if "tenure" not in df.columns:
+            raise ValueError(
+                "The tenure column is required to validate missing total_charges values."
+            )
+
+        # Trim whitespace so blank strings are handled consistently.
+        raw_total_charges = df["total_charges"].astype("string").str.strip()
+        blank_total_charges = (
+            raw_total_charges.isna() | raw_total_charges.eq("")
         )
 
-        # For new customers with zero tenure,
-        # missing total charges represent zero accumulated charges.
-        df["total_charges"] = df["total_charges"].fillna(0)
+        numeric_total_charges = pd.to_numeric(
+            raw_total_charges,
+            errors="coerce",
+        )
+
+        # Do not silently turn unexpected text values into zero.
+        invalid_total_charges = (
+            numeric_total_charges.isna() & ~blank_total_charges
+        )
+        if invalid_total_charges.any():
+            raise ValueError(
+                "Unexpected non-numeric values found in total_charges."
+            )
+
+        # Only blank charges for zero-tenure customers are interpreted as zero.
+        missing_total_charges = numeric_total_charges.isna()
+        if missing_total_charges.any():
+            tenure_numeric = pd.to_numeric(
+                df["tenure"],
+                errors="coerce",
+            )
+            invalid_missing = (
+                missing_total_charges & ~tenure_numeric.eq(0)
+            )
+            if invalid_missing.any():
+                raise ValueError(
+                    "Missing total_charges values found for customers "
+                    "with non-zero or invalid tenure."
+                )
+
+            numeric_total_charges.loc[missing_total_charges] = 0.0
+
+        df["total_charges"] = numeric_total_charges.astype(float)
 
     return df
 
@@ -362,6 +395,9 @@ def predict_churn(
             churn_label
     """
 
+    if not 0 <= threshold <= 1:
+        raise ValueError("threshold must be between 0 and 1.")
+
     # Load trained pipeline.
     model = joblib.load(model_path)
 
@@ -474,13 +510,29 @@ if __name__ == "__main__":
     print(predictions["churn_label"].value_counts())
 
     print("\nFirst predictions:")
+
+    customer_id_column = next(
+        (
+            column
+            for column in ["customerID", "customer_id"]
+            if column in predictions.columns
+        ),
+        None,
+    )
+
+    display_columns = [
+        column
+        for column in [
+            customer_id_column,
+            "churn_probability",
+            "churn_prediction",
+            "churn_label",
+        ]
+        if column is not None
+    ]
+
     print(
-        predictions[
-            [
-                "customerID",
-                "churn_probability",
-                "churn_prediction",
-                "churn_label",
-            ]
-        ].head(10).to_string(index=False)
+        predictions[display_columns]
+        .head(10)
+        .to_string(index=False)
     )
